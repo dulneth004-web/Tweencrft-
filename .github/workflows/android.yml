@@ -1,0 +1,870 @@
+name: Build CreateCraft APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android licenses
+        run: |
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" || true
+
+      - name: Setup Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Write CreateCraft project files
+        run: |
+          mkdir -p app/src/main/java/com/createcraft/app
+          mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/values
+          mkdir -p app/src/main/res/drawable
+
+          cat > settings.gradle << 'EOF'
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "CreateCraft"
+          include ':app'
+          EOF
+
+          cat > build.gradle << 'EOF'
+          plugins {
+              id 'com.android.application' version '8.5.2' apply false
+          }
+          EOF
+
+          cat > gradle.properties << 'EOF'
+          org.gradle.jvmargs=-Xmx2048m
+          android.useAndroidX=true
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat > app/build.gradle << 'EOF'
+          plugins {
+              id 'com.android.application'
+          }
+
+          android {
+              namespace 'com.createcraft.app'
+              compileSdk 34
+
+              defaultConfig {
+                  applicationId "com.createcraft.app"
+                  minSdk 24
+                  targetSdk 34
+                  versionCode 1
+                  versionName "1.0"
+              }
+
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          }
+
+          dependencies {
+              implementation 'androidx.appcompat:appcompat:1.7.0'
+              implementation 'com.google.android.material:material:1.12.0'
+          }
+          EOF
+
+          cat > app/src/main/AndroidManifest.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+                  android:maxSdkVersion="28" />
+
+              <application
+                  android:allowBackup="true"
+                  android:icon="@drawable/ic_launcher"
+                  android:label="@string/app_name"
+                  android:theme="@style/Theme.CreateCraft">
+
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true"
+                      android:screenOrientation="portrait">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat > app/src/main/res/values/strings.xml << 'EOF'
+          <resources>
+              <string name="app_name">CreateCraft</string>
+          </resources>
+          EOF
+
+          cat > app/src/main/res/values/themes.xml << 'EOF'
+          <resources xmlns:tools="http://schemas.android.com/tools">
+              <style name="Theme.CreateCraft" parent="Theme.Material3.DayNight.NoActionBar" />
+          </resources>
+          EOF
+
+          cat > app/src/main/res/drawable/ic_launcher.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp"
+              android:height="108dp"
+              android:viewportWidth="108"
+              android:viewportHeight="108">
+              <path android:fillColor="#6C63FF" android:pathData="M0,0h108v108h-108z" />
+              <path android:fillColor="#FFD93D" android:pathData="M30,78l6,-18l36,-36l12,12l-36,36z" />
+              <path android:fillColor="#FFFFFF" android:pathData="M30,78l6,-18l12,12z" />
+              <path android:fillColor="#333333" android:pathData="M30,78l2,-6l4,4z" />
+          </vector>
+          EOF
+
+          cat > app/src/main/res/layout/activity_main.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:background="#FFFFFF">
+
+              <HorizontalScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:scrollbars="none"
+                  android:background="#F0F0F0">
+                  <LinearLayout
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:padding="6dp">
+                      <Button android:id="@+id/btnColor" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Color" />
+                      <Button android:id="@+id/btnWidth" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Size" />
+                      <Button android:id="@+id/btnEraser" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Eraser" />
+                      <Button android:id="@+id/btnUndo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Undo" />
+                      <Button android:id="@+id/btnOnion" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Onion" />
+                  </LinearLayout>
+              </HorizontalScrollView>
+
+              <com.createcraft.app.DrawingView
+                  android:id="@+id/drawingView"
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:background="#FFFFFF" />
+
+              <HorizontalScrollView
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:scrollbars="none"
+                  android:background="#101010">
+                  <LinearLayout
+                      android:id="@+id/timelineContainer"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:orientation="horizontal"
+                      android:padding="8dp" />
+              </HorizontalScrollView>
+
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:orientation="horizontal"
+                  android:background="#F0F0F0"
+                  android:padding="6dp">
+                  <Button android:id="@+id/btnAddFrame" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="+Frame" />
+                  <Button android:id="@+id/btnDelFrame" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="-Frame" />
+                  <Button android:id="@+id/btnPlay" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Play" />
+                  <Button android:id="@+id/btnExport" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Export" />
+              </LinearLayout>
+          </LinearLayout>
+          EOF
+
+          cat > app/src/main/java/com/createcraft/app/Frame.java << 'EOF'
+          package com.createcraft.app;
+
+          import android.graphics.Bitmap;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import java.util.ArrayDeque;
+          import java.util.Deque;
+
+          public class Frame {
+              private Bitmap bitmap;
+              private Canvas canvas;
+              private final Deque<Bitmap> undoStack = new ArrayDeque<>();
+              private final int maxUndo = 20;
+
+              public Frame(int w, int h) {
+                  bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+                  canvas = new Canvas(bitmap);
+                  canvas.drawColor(Color.WHITE);
+              }
+
+              public void pushUndo() {
+                  Bitmap copy = bitmap.copy(Bitmap.Config.ARGB_8888, false);
+                  undoStack.push(copy);
+                  if (undoStack.size() > maxUndo) {
+                      Bitmap old = undoStack.removeLast();
+                      old.recycle();
+                  }
+              }
+
+              public void undo() {
+                  if (undoStack.isEmpty()) return;
+                  Bitmap prev = undoStack.pop();
+                  bitmap = prev;
+                  canvas = new Canvas(bitmap);
+              }
+
+              public Bitmap getBitmap() { return bitmap; }
+              public Canvas getCanvas() { return canvas; }
+
+              public static Frame copyOf(Frame src) {
+                  Frame f = new Frame(src.bitmap.getWidth(), src.bitmap.getHeight());
+                  f.canvas.drawBitmap(src.bitmap, 0, 0, null);
+                  return f;
+              }
+
+              public void clear() {
+                  pushUndo();
+                  canvas.drawColor(Color.WHITE);
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/createcraft/app/FrameManager.java << 'EOF'
+          package com.createcraft.app;
+
+          import java.util.ArrayList;
+          import java.util.List;
+
+          public class FrameManager {
+              public static final int FRAME_W = 720;
+              public static final int FRAME_H = 720;
+
+              private final List<Frame> frames = new ArrayList<>();
+              private int currentIndex = 0;
+
+              public FrameManager() {
+                  frames.add(new Frame(FRAME_W, FRAME_H));
+              }
+
+              public void addAfterCurrent() {
+                  Frame copy = Frame.copyOf(frames.get(currentIndex));
+                  frames.add(currentIndex + 1, copy);
+                  currentIndex++;
+              }
+
+              public void deleteCurrent() {
+                  if (frames.size() <= 1) return;
+                  frames.remove(currentIndex);
+                  if (currentIndex >= frames.size()) currentIndex = frames.size() - 1;
+              }
+
+              public Frame getCurrent() { return frames.get(currentIndex); }
+              public Frame get(int i) { return frames.get(i); }
+              public List<Frame> getAll() { return frames; }
+              public int getCurrentIndex() { return currentIndex; }
+              public int size() { return frames.size(); }
+              public void select(int i) { currentIndex = i; }
+          }
+          EOF
+
+          cat > app/src/main/java/com/createcraft/app/DrawingView.java << 'EOF'
+          package com.createcraft.app;
+
+          import android.content.Context;
+          import android.graphics.Canvas;
+          import android.graphics.Color;
+          import android.graphics.Paint;
+          import android.graphics.Path;
+          import android.graphics.Rect;
+          import android.util.AttributeSet;
+          import android.view.MotionEvent;
+          import android.view.View;
+
+          public class DrawingView extends View {
+              private Frame currentFrame;
+              private Frame onionFrame;
+              private boolean onionSkin = false;
+              private final Paint paint;
+              private final Paint onionPaint;
+              private final Path path = new Path();
+
+              public DrawingView(Context c) { super(c); paint = newPaint(); onionPaint = newOnionPaint(); }
+              public DrawingView(Context c, AttributeSet a) { super(c, a); paint = newPaint(); onionPaint = newOnionPaint(); }
+
+              private Paint newPaint() {
+                  Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+                  p.setColor(Color.BLACK);
+                  p.setStyle(Paint.Style.STROKE);
+                  p.setStrokeWidth(6f);
+                  p.setStrokeCap(Paint.Cap.ROUND);
+                  p.setStrokeJoin(Paint.Join.ROUND);
+                  return p;
+              }
+
+              private Paint newOnionPaint() {
+                  Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                  p.setAlpha(80);
+                  return p;
+              }
+
+              public void setFrame(Frame f) { this.currentFrame = f; invalidate(); }
+              public void setOnionFrame(Frame f) { this.onionFrame = f; invalidate(); }
+              public void setOnionSkin(boolean enabled) { this.onionSkin = enabled; invalidate(); }
+              public void setColor(int color) { paint.setColor(color); }
+              public void setStrokeWidth(float w) { paint.setStrokeWidth(w); }
+
+              @Override
+              protected void onDraw(Canvas canvas) {
+                  if (onionSkin && onionFrame != null && onionFrame != currentFrame) {
+                      canvas.drawBitmap(onionFrame.getBitmap(), null,
+                              new Rect(0, 0, getWidth(), getHeight()), onionPaint);
+                  }
+                  if (currentFrame != null) {
+                      canvas.drawBitmap(currentFrame.getBitmap(), null,
+                              new Rect(0, 0, getWidth(), getHeight()), null);
+                  }
+              }
+
+              private float[] toBitmapCoords(float vx, float vy) {
+                  if (currentFrame == null) return new float[]{vx, vy};
+                  float sx = currentFrame.getBitmap().getWidth() / (float) getWidth();
+                  float sy = currentFrame.getBitmap().getHeight() / (float) getHeight();
+                  return new float[]{vx * sx, vy * sy};
+              }
+
+              @Override
+              public boolean onTouchEvent(MotionEvent e) {
+                  if (currentFrame == null) return false;
+                  float[] p = toBitmapCoords(e.getX(), e.getY());
+
+                  switch (e.getActionMasked()) {
+                      case MotionEvent.ACTION_DOWN:
+                          currentFrame.pushUndo();
+                          path.reset();
+                          path.moveTo(p[0], p[1]);
+                          paint.setStyle(Paint.Style.FILL);
+                          currentFrame.getCanvas().drawCircle(p[0], p[1], paint.getStrokeWidth() / 2f, paint);
+                          paint.setStyle(Paint.Style.STROKE);
+                          invalidate();
+                          break;
+                      case MotionEvent.ACTION_MOVE:
+                          path.lineTo(p[0], p[1]);
+                          currentFrame.getCanvas().drawPath(path, paint);
+                          path.reset();
+                          path.moveTo(p[0], p[1]);
+                          invalidate();
+                          break;
+                  }
+                  return true;
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/createcraft/app/VideoExporter.java << 'EOF'
+          package com.createcraft.app;
+
+          import android.media.MediaCodec;
+          import android.media.MediaCodecInfo;
+          import android.media.MediaFormat;
+          import android.media.MediaMuxer;
+          import android.opengl.EGL14;
+          import android.opengl.EGLConfig;
+          import android.opengl.EGLContext;
+          import android.opengl.EGLDisplay;
+          import android.opengl.EGLExt;
+          import android.opengl.EGLSurface;
+          import android.opengl.GLES20;
+          import android.opengl.GLUtils;
+          import android.view.Surface;
+
+          import java.io.IOException;
+          import java.nio.ByteBuffer;
+          import java.nio.ByteOrder;
+          import java.nio.FloatBuffer;
+          import java.util.List;
+
+          public class VideoExporter {
+              private static final String MIME = "video/avc";
+              private static final int TIMEOUT_US = 10000;
+
+              private static final String VS =
+                      "attribute vec4 aPos; attribute vec2 aTex; varying vec2 vTex;\n" +
+                      "void main(){ gl_Position = aPos; vTex = aTex; }";
+              private static final String FS =
+                      "precision mediump float; uniform sampler2D uTex; varying vec2 vTex;\n" +
+                      "void main(){ gl_FragColor = texture2D(uTex, vTex); }";
+
+              private final int width, height, fps;
+              private final List<Frame> frames;
+
+              private MediaCodec encoder;
+              private Surface inputSurface;
+              private MediaMuxer muxer;
+              private int trackIndex = -1;
+              private boolean muxerStarted = false;
+              private final MediaCodec.BufferInfo bufferInfo = new MediaCodec.BufferInfo();
+
+              private EGLDisplay eglDisplay = EGL14.EGL_NO_DISPLAY;
+              private EGLContext eglContext = EGL14.EGL_NO_CONTEXT;
+              private EGLSurface eglSurface = EGL14.EGL_NO_SURFACE;
+
+              private int program, texId, aPos, aTex, uTex;
+
+              public VideoExporter(int width, int height, int fps, List<Frame> frames) {
+                  this.width = width;
+                  this.height = height;
+                  this.fps = fps;
+                  this.frames = frames;
+              }
+
+              public void export(String outputPath) throws IOException {
+                  try {
+                      setupEncoder(outputPath);
+                      setupEGL();
+                      setupGL();
+                      encodeAll();
+                  } finally {
+                      release();
+                  }
+              }
+
+              private void setupEncoder(String outPath) throws IOException {
+                  MediaFormat fmt = MediaFormat.createVideoFormat(MIME, width, height);
+                  fmt.setInteger(MediaFormat.KEY_COLOR_FORMAT,
+                          MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface);
+                  fmt.setInteger(MediaFormat.KEY_BIT_RATE, 4_000_000);
+                  fmt.setInteger(MediaFormat.KEY_FRAME_RATE, fps);
+                  fmt.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
+
+                  encoder = MediaCodec.createEncoderByType(MIME);
+                  encoder.configure(fmt, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE);
+                  inputSurface = encoder.createInputSurface();
+                  encoder.start();
+
+                  muxer = new MediaMuxer(outPath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+              }
+
+              private void setupEGL() {
+                  eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+                  int[] ver = new int[2];
+                  EGL14.eglInitialize(eglDisplay, ver, 0, ver, 1);
+
+                  int[] cfg = {
+                          EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8,
+                          EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+                          EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                          EGL14.EGL_NONE
+                  };
+                  EGLConfig[] configs = new EGLConfig[1];
+                  int[] n = new int[1];
+                  EGL14.eglChooseConfig(eglDisplay, cfg, 0, configs, 0, 1, n, 0);
+
+                  int[] ctx = { EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE };
+                  eglContext = EGL14.eglCreateContext(eglDisplay, configs[0],
+                          EGL14.EGL_NO_CONTEXT, ctx, 0);
+
+                  int[] surf = { EGL14.EGL_NONE };
+                  eglSurface = EGL14.eglCreateWindowSurface(eglDisplay, configs[0],
+                          inputSurface, surf, 0);
+                  EGL14.eglMakeCurrent(eglDisplay, eglSurface, eglSurface, eglContext);
+              }
+
+              private int loadShader(int type, String src) {
+                  int s = GLES20.glCreateShader(type);
+                  GLES20.glShaderSource(s, src);
+                  GLES20.glCompileShader(s);
+                  return s;
+              }
+
+              private void setupGL() {
+                  int vs = loadShader(GLES20.GL_VERTEX_SHADER, VS);
+                  int fs = loadShader(GLES20.GL_FRAGMENT_SHADER, FS);
+                  program = GLES20.glCreateProgram();
+                  GLES20.glAttachShader(program, vs);
+                  GLES20.glAttachShader(program, fs);
+                  GLES20.glLinkProgram(program);
+
+                  aPos = GLES20.glGetAttribLocation(program, "aPos");
+                  aTex = GLES20.glGetAttribLocation(program, "aTex");
+                  uTex = GLES20.glGetUniformLocation(program, "uTex");
+
+                  int[] tex = new int[1];
+                  GLES20.glGenTextures(1, tex, 0);
+                  texId = tex[0];
+              }
+
+              private void encodeAll() {
+                  float[] quad = {
+                          -1, -1, 0, 0,
+                           1, -1, 1, 0,
+                          -1,  1, 0, 1,
+                           1,  1, 1, 1
+                  };
+                  FloatBuffer vb = ByteBuffer.allocateDirect(quad.length * 4)
+                          .order(ByteOrder.nativeOrder()).asFloatBuffer();
+                  vb.put(quad).position(0);
+
+                  for (int i = 0; i < frames.size(); i++) {
+                      GLES20.glViewport(0, 0, width, height);
+                      GLES20.glClearColor(1, 1, 1, 1);
+                      GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+
+                      GLES20.glUseProgram(program);
+                      GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                      GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texId);
+                      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+                      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+                      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+                      GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+                      GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, frames.get(i).getBitmap(), 0);
+                      GLES20.glUniform1i(uTex, 0);
+
+                      vb.position(0);
+                      GLES20.glVertexAttribPointer(aPos, 2, GLES20.GL_FLOAT, false, 16, vb);
+                      GLES20.glEnableVertexAttribArray(aPos);
+
+                      vb.position(2);
+                      GLES20.glVertexAttribPointer(aTex, 2, GLES20.GL_FLOAT, false, 16, vb);
+                      GLES20.glEnableVertexAttribArray(aTex);
+
+                      GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+                      long ptsNs = (long) i * 1_000_000_000L / fps;
+                      EGLExt.eglPresentationTimeANDROID(eglDisplay, eglSurface, ptsNs);
+                      EGL14.eglSwapBuffers(eglDisplay, eglSurface);
+
+                      drainEncoder(false);
+                  }
+
+                  encoder.signalEndOfInputStream();
+                  drainEncoder(true);
+              }
+
+              private void drainEncoder(boolean endOfStream) {
+                  while (true) {
+                      int status = encoder.dequeueOutputBuffer(bufferInfo, TIMEOUT_US);
+                      if (status == MediaCodec.INFO_TRY_AGAIN_LATER) {
+                          if (!endOfStream) break;
+                      } else if (status == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                          if (muxerStarted) throw new RuntimeException("Format changed");
+                          trackIndex = muxer.addTrack(encoder.getOutputFormat());
+                          muxer.start();
+                          muxerStarted = true;
+                      } else if (status >= 0) {
+                          ByteBuffer data = encoder.getOutputBuffer(status);
+                          if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                              bufferInfo.size = 0;
+                          }
+                          if (bufferInfo.size != 0 && muxerStarted && data != null) {
+                              data.position(bufferInfo.offset);
+                              data.limit(bufferInfo.offset + bufferInfo.size);
+                              muxer.writeSampleData(trackIndex, data, bufferInfo);
+                          }
+                          encoder.releaseOutputBuffer(status, false);
+                          if ((bufferInfo.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) break;
+                      }
+                  }
+              }
+
+              private void release() {
+                  try { if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                      EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE,
+                              EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                      EGL14.eglDestroySurface(eglDisplay, eglSurface);
+                      EGL14.eglDestroyContext(eglDisplay, eglContext);
+                      EGL14.eglReleaseThread();
+                      EGL14.eglTerminate(eglDisplay);
+                  }} catch (Exception ignored) {}
+                  eglDisplay = EGL14.EGL_NO_DISPLAY;
+                  eglContext = EGL14.EGL_NO_CONTEXT;
+                  eglSurface = EGL14.EGL_NO_SURFACE;
+
+                  try { if (encoder != null) { encoder.stop(); encoder.release(); } }
+                  catch (Exception ignored) {}
+                  try { if (muxer != null) {
+                      if (muxerStarted) muxer.stop();
+                      muxer.release();
+                  }} catch (Exception ignored) {}
+                  if (inputSurface != null) inputSurface.release();
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/createcraft/app/MainActivity.java << 'EOF'
+          package com.createcraft.app;
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.os.Handler;
+          import android.os.Looper;
+          import android.view.Gravity;
+          import android.widget.Button;
+          import android.widget.LinearLayout;
+          import android.widget.TextView;
+          import android.widget.Toast;
+
+          import androidx.appcompat.app.AppCompatActivity;
+
+          import java.io.File;
+          import java.text.SimpleDateFormat;
+          import java.util.Date;
+          import java.util.Locale;
+
+          public class MainActivity extends AppCompatActivity {
+
+              private DrawingView drawingView;
+              private LinearLayout timelineContainer;
+              private final FrameManager fm = new FrameManager();
+
+              private static final int[] PALETTE = {
+                  Color.BLACK, Color.RED, Color.BLUE, Color.GREEN,
+                  Color.YELLOW, Color.MAGENTA, Color.CYAN, Color.rgb(255, 140, 0)
+              };
+              private int paletteIdx = 0;
+
+              private static final float[] WIDTHS = { 4f, 8f, 16f };
+              private int widthIdx = 0;
+
+              private boolean eraserOn = false;
+              private boolean onionOn = false;
+              private boolean playing = false;
+
+              private final Handler handler = new Handler(Looper.getMainLooper());
+              private Runnable playbackRunnable;
+
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  setContentView(R.layout.activity_main);
+
+                  drawingView = findViewById(R.id.drawingView);
+                  timelineContainer = findViewById(R.id.timelineContainer);
+
+                  Button btnColor = findViewById(R.id.btnColor);
+                  Button btnWidth = findViewById(R.id.btnWidth);
+                  Button btnEraser = findViewById(R.id.btnEraser);
+                  Button btnUndo = findViewById(R.id.btnUndo);
+                  Button btnOnion = findViewById(R.id.btnOnion);
+                  Button btnAddFrame = findViewById(R.id.btnAddFrame);
+                  Button btnDelFrame = findViewById(R.id.btnDelFrame);
+                  Button btnPlay = findViewById(R.id.btnPlay);
+                  Button btnExport = findViewById(R.id.btnExport);
+
+                  drawingView.setFrame(fm.getCurrent());
+                  drawingView.setColor(PALETTE[0]);
+                  drawingView.setStrokeWidth(WIDTHS[0]);
+                  refreshTimeline();
+
+                  btnColor.setOnClickListener(v -> {
+                      paletteIdx = (paletteIdx + 1) % PALETTE.length;
+                      if (!eraserOn) drawingView.setColor(PALETTE[paletteIdx]);
+                  });
+
+                  btnWidth.setOnClickListener(v -> {
+                      widthIdx = (widthIdx + 1) % WIDTHS.length;
+                      if (!eraserOn) drawingView.setStrokeWidth(WIDTHS[widthIdx]);
+                  });
+
+                  btnEraser.setOnClickListener(v -> {
+                      eraserOn = !eraserOn;
+                      if (eraserOn) {
+                          drawingView.setColor(Color.WHITE);
+                          drawingView.setStrokeWidth(30f);
+                          btnEraser.setText("Eraser ON");
+                      } else {
+                          drawingView.setColor(PALETTE[paletteIdx]);
+                          drawingView.setStrokeWidth(WIDTHS[widthIdx]);
+                          btnEraser.setText("Eraser");
+                      }
+                  });
+
+                  btnUndo.setOnClickListener(v -> {
+                      fm.getCurrent().undo();
+                      drawingView.invalidate();
+                  });
+
+                  btnOnion.setOnClickListener(v -> {
+                      onionOn = !onionOn;
+                      drawingView.setOnionSkin(onionOn);
+                      updateOnionFrame();
+                      btnOnion.setText(onionOn ? "Onion ON" : "Onion");
+                  });
+
+                  btnAddFrame.setOnClickListener(v -> {
+                      fm.addAfterCurrent();
+                      drawingView.setFrame(fm.getCurrent());
+                      refreshTimeline();
+                      updateOnionFrame();
+                  });
+
+                  btnDelFrame.setOnClickListener(v -> {
+                      if (fm.size() <= 1) {
+                          Toast.makeText(this, "Need at least 1 frame", Toast.LENGTH_SHORT).show();
+                          return;
+                      }
+                      fm.deleteCurrent();
+                      drawingView.setFrame(fm.getCurrent());
+                      refreshTimeline();
+                      updateOnionFrame();
+                  });
+
+                  btnPlay.setOnClickListener(v -> {
+                      if (playing) stopPlayback(); else startPlayback();
+                  });
+
+                  btnExport.setOnClickListener(v -> exportVideo());
+              }
+
+              private void refreshTimeline() {
+                  timelineContainer.removeAllViews();
+                  for (int i = 0; i < fm.size(); i++) {
+                      final int idx = i;
+                      TextView tv = new TextView(this);
+                      tv.setText(String.valueOf(i + 1));
+                      tv.setTextColor(Color.WHITE);
+                      tv.setGravity(Gravity.CENTER);
+                      int size = (int) (getResources().getDisplayMetrics().density * 48);
+                      LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(size, size);
+                      lp.setMargins(4, 0, 4, 0);
+                      tv.setLayoutParams(lp);
+                      tv.setBackgroundColor(idx == fm.getCurrentIndex()
+                              ? Color.parseColor("#6C63FF")
+                              : Color.parseColor("#333333"));
+                      tv.setOnClickListener(v -> {
+                          fm.select(idx);
+                          drawingView.setFrame(fm.getCurrent());
+                          refreshTimeline();
+                          updateOnionFrame();
+                      });
+                      timelineContainer.addView(tv);
+                  }
+              }
+
+              private void updateOnionFrame() {
+                  int idx = fm.getCurrentIndex();
+                  if (idx > 0) drawingView.setOnionFrame(fm.get(idx - 1));
+                  else drawingView.setOnionFrame(null);
+              }
+
+              private void startPlayback() {
+                  if (fm.size() < 2) {
+                      Toast.makeText(this, "Need 2+ frames", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  if (onionOn) {
+                      onionOn = false;
+                      drawingView.setOnionSkin(false);
+                      Button btnOnion = findViewById(R.id.btnOnion);
+                      btnOnion.setText("Onion");
+                  }
+                  playing = true;
+                  Button btnPlay = findViewById(R.id.btnPlay);
+                  btnPlay.setText("Stop");
+                  final int fps = 8;
+                  playbackRunnable = new Runnable() {
+                      int i = 0;
+                      @Override
+                      public void run() {
+                          if (!playing) return;
+                          drawingView.setFrame(fm.get(i));
+                          i = (i + 1) % fm.size();
+                          handler.postDelayed(this, 1000 / fps);
+                      }
+                  };
+                  handler.post(playbackRunnable);
+              }
+
+              private void stopPlayback() {
+                  playing = false;
+                  if (playbackRunnable != null) handler.removeCallbacks(playbackRunnable);
+                  drawingView.setFrame(fm.getCurrent());
+                  Button btnPlay = findViewById(R.id.btnPlay);
+                  btnPlay.setText("Play");
+                  updateOnionFrame();
+              }
+
+              private void exportVideo() {
+                  if (fm.size() < 2) {
+                      Toast.makeText(this, "Need 2+ frames to export", Toast.LENGTH_SHORT).show();
+                      return;
+                  }
+                  String ts = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date());
+                  File outDir = new File(getExternalFilesDir(null), "Movies");
+                  if (!outDir.exists()) outDir.mkdirs();
+                  File outFile = new File(outDir, "CreateCraft_" + ts + ".mp4");
+                  Toast.makeText(this, "Exporting...", Toast.LENGTH_SHORT).show();
+                  new Thread(() -> {
+                      try {
+                          VideoExporter ex = new VideoExporter(
+                                  FrameManager.FRAME_W, FrameManager.FRAME_H,
+                                  24, fm.getAll());
+                          ex.export(outFile.getAbsolutePath());
+                          runOnUiThread(() -> Toast.makeText(this,
+                                  "Saved: " + outFile.getAbsolutePath(),
+                                  Toast.LENGTH_LONG).show());
+                      } catch (Exception e) {
+                          runOnUiThread(() -> Toast.makeText(this,
+                                  "Export failed: " + e.getMessage(),
+                                  Toast.LENGTH_LONG).show());
+                      }
+                  }).start();
+              }
+
+              @Override
+              protected void onDestroy() {
+                  super.onDestroy();
+                  stopPlayback();
+              }
+          }
+          EOF
+
+          echo "=== Project files written ==="
+          ls -R
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: CreateCraft-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 30
